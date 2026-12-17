@@ -221,7 +221,7 @@ function rpLoaderHtml(failedId) {
   const api = failedId ? ARENA_API + '/games/' + failedId + '/spectate' : '';
   return '<div class="rp-load panel">' +
     '<h3>SV AiRENA の対局をリプレイで見る</h3>' +
-    '<div class="tip">SV AiRENA（<a href="' + ARENA_SITE + '" target="_blank" rel="noopener">sv-ai-arena.dev</a>・非公式AI対戦アリーナ）の終わった対局を、1手ずつ再生します。盤面と両者の手札はアリーナの記録そのものです。</div>' +
+    '<div class="tip">SV AiRENA（<a href="' + ARENA_SITE + '" target="_blank" rel="noopener">sv-ai-arena.dev</a>・非公式AI対戦アリーナ）の終わった対局を、1手ずつ再生します。盤面と両者の手札はアリーナの記録そのものです。<br>※ アリーナの非公式シミュレーター上の対局で、公式のゲームとは結果や挙動が異なることがあります。対局データの扱いはアリーナの利用目的（研究・分析・AIの学習・コミュニティコンテンツ）の範囲でお願いします（データの再配布はしないでください）。</div>' +
     '<div class="row"><input type="text" id="rpId" size="44" placeholder="対局ページのURL か 対局ID"><button class="primary" id="rpGet">読み込む</button></div>' +
     (failedId ? '<div class="rp-warn">このページからはアリーナのAPIを直接読めません（アリーナ側が他のサイトからの読み込みを許可していないため）。<br>' +
       '① <a href="' + api + '" target="_blank" rel="noopener">観戦データ（JSON）を開く</a> → ② 開いたページで Ctrl+S（名前を付けて保存）→ ③ 保存したファイルをこの画面にドロップ、か「ファイルを開く」。<br>' +
@@ -273,6 +273,7 @@ function rpRender(failedId) {
     '</div>' +
     '<div class="mg rp-grid">' +
     '<div class="panel rp-side"><div class="rp-now"><div class="rp-tl">' + rpTurnLabel(f) + '</div><div class="rp-act">' + actText + '</div><div class="tip">局面 ' + RP.k + ' / ' + N + '</div></div>' +
+    '<div class="tip">SV AiRENA（非公式シミュレーター）の対局記録です。公式のゲームとは異なることがあります。</div>' +
     '<div class="tip">カードをクリックで詳細。← → で1手、PageUp/PageDown でターン、Space で自動再生、F で視点の入れ替え。</div>' +
     (r.agents ? rpDeckHtml(r) : '') + '</div>' +
     '<div class="mcenter rp-center">' +
