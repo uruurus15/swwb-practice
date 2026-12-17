@@ -215,3 +215,47 @@ body.dragging * { cursor:grabbing !important; }
 .amwhy { flex:1 1 0; min-width:120px; max-width:none; margin-left:14px; align-self:center; }
 .amwhy ul { padding-left:14px; font-size:12px; }
 @media (max-width:1150px) { .amrow { flex-wrap:wrap; } .amwhy { flex-basis:100%; margin:6px 0 0 0; } }
+
+/* ---- リプレイ（SV AiRENA の対局ログ） ---- */
+#replayView.on { display:flex; flex-direction:column; padding:4px 12px 8px; overflow:hidden; gap:4px; }
+#replayView.rp-drop { outline:3px dashed var(--acc); outline-offset:-6px; }
+.rp-load { max-width:860px; margin:12px auto; width:100%; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+.rp-load h3 { margin:0; color:var(--gold); }
+.rp-load a, .rp-bar a { color:var(--acc); }
+.rp-warn { background:#e3b34118; border:1px solid var(--warn); border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.6; }
+.rp-file .btnlike { display:inline-block; color:var(--fg); background:#1b2547; border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+.rp-file .btnlike:hover { border-color:var(--acc); }
+#rpText { width:100%; font:12px monospace; color:var(--fg); background:#0c1330; border:1px solid var(--line); border-radius:6px; }
+.rp-games { display:flex; flex-direction:column; gap:2px; max-height:40vh; overflow:auto; }
+.rp-g { display:flex; justify-content:space-between; gap:10px; padding:4px 8px; border-bottom:1px dotted #ffffff18; cursor:pointer; }
+.rp-g:hover { background:#ffffff10; }
+.rp-bar { flex:none; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.rp-title { color:var(--gold); }
+.rp-grid { flex:1; min-height:0; }
+.rp-side { display:flex; flex-direction:column; gap:8px; overflow:auto; }
+.rp-now { background:#0a1030; border:1px solid var(--gold); border-radius:10px; padding:8px 10px; }
+.rp-tl { font-weight:800; color:var(--gold); }
+.rp-act { font-size:14px; font-weight:700; margin:4px 0; line-height:1.45; }
+.rp-center { grid-template-rows:clamp(54px,11vh,120px) auto minmax(0,1fr) minmax(0,1fr) auto minmax(0,1.05fr); }
+.rp-center .board { gap:8px; }
+.rp-backs { display:flex; align-items:center; gap:10px; }
+.rp-backs .back { width:22px; height:30px; margin-left:-8px; }
+#replayView .h { filter:none; cursor:pointer; }
+#replayView .u { cursor:pointer; }
+.rp-noimg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; font-size:11px; padding:4px; color:#dfe6ff; background:#26335f; }
+.h .rp-noimg { position:static; height:100%; }
+.u.rp-new .art { box-shadow:0 0 0 3px var(--gold), 0 0 16px var(--gold), 0 3px 10px #000a; }
+.info.rp-active { background:#5aa9ff14; border-radius:12px; }
+.chip.rp-turn { background:var(--acc); color:#06142b; font-weight:800; border-color:var(--acc); }
+.chip.rp-link { cursor:pointer; text-decoration:underline dotted; }
+.rp-d { font-size:11px; margin-left:2px; } .rp-d.dn { color:#ffd1d1; } .rp-d.up { color:#8dff9f; }
+.k-misc { --kc:#cfd6f0; }
+.rp-log .rp-l { cursor:pointer; padding:2px 4px; }
+.rp-log .rp-l:hover { background:#ffffff10; }
+.rp-log .rp-l.on { background:#5aa9ff33; color:#fff; font-weight:700; }
+.rp-log .rp-th { margin-top:6px; color:var(--gold); font-weight:700; border-bottom:1px solid #e8c35a55; }
+.rp-s0, .rp-s1 { display:inline-block; width:16px; text-align:center; border-radius:4px; font-size:10px; font-weight:800; }
+.rp-s0 { background:#2f7de0; } .rp-s1 { background:#c9503f; }
+.rp-deck summary { cursor:pointer; font-weight:700; color:var(--gold); margin-top:4px; }
+.rp-ctl { flex:none; display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; }
+.rp-ctl input[type=range] { flex:1; min-width:160px; max-width:520px; }

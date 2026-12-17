@@ -128,16 +128,19 @@ function setMode(m) {
   q$('mullView').classList.toggle('on', m === 'mull');
   q$('amullView').classList.toggle('on', m === 'amull');
   q$('setupView').classList.toggle('on', m === 'setup');
+  q$('replayView').classList.toggle('on', m === 'replay');
+  if (m !== 'replay' && typeof rpStop === 'function') rpStop();
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   q$('status').style.display = m === 'play' ? '' : 'none';
-  q$('drawerTab').style.display = (m === 'mull' || m === 'amull' || m === 'setup') ? 'none' : '';   // 盤面再現は左にデッキ列がある
-  if (m === 'mull' || m === 'amull' || m === 'setup') toggleDrawer(false);
+  q$('drawerTab').style.display = (m === 'mull' || m === 'amull' || m === 'setup' || m === 'replay') ? 'none' : '';   // 盤面再現は左にデッキ列がある
+  if (m === 'mull' || m === 'amull' || m === 'setup' || m === 'replay') toggleDrawer(false);
   if (prevMode === 'amull' && m === 'mull') MULL.phase = 'idle';   // 自動マリガンが同じエンジン枠を使うので、マリガン練習は配り直す
   if (m === 'play') { q$('settingsBtn').style.display = ''; if (S) render(); else { q$('status').className = 'wait'; q$('status').textContent = '「設定・新しいゲーム」からゲームを始めてください'; q$('settings').classList.add('open'); } }
   else { q$('settingsBtn').style.display = 'none'; q$('settings').classList.remove('open'); q$('cancelTop').style.display = 'none'; q$('againTop').style.display = 'none'; }
   if (m === 'mull') mullRender();
   if (m === 'amull') amRender();
   if (m === 'setup') setupRender();
+  if (m === 'replay') rpRender();
   drawerRender();
 }
 
@@ -572,12 +575,13 @@ function deckPanelHtml(si) {
     '<div class="row" style="flex-wrap:nowrap"><select data-dsel="' + si + '" style="min-width:0;flex:1">' + opt(SETUP.decks[si]) + '</select><button data-dedit="' + si + '">編集</button></div><div class="list">' + rows + '</div></div>';
 }
 let FLASH = { t: '', until: 0, timer: null };
-function flashMsg(t) {
-  FLASH.t = t; FLASH.until = Date.now() + 4000;
+function flashMsg(t, ms) {
+  ms = ms || 4000;
+  FLASH.t = t; FLASH.until = Date.now() + ms;
   const el = q$('sMsg');
   if (el) { const f = el.querySelector('.flash'); if (f) f.textContent = t; else el.insertAdjacentHTML('afterbegin', '<div class="flash">' + esc(t) + '</div>'); }
   clearTimeout(FLASH.timer);
-  FLASH.timer = setTimeout(() => { FLASH.t = ''; const e = q$('sMsg'); const f = e && e.querySelector('.flash'); if (f) f.remove(); }, 4000);
+  FLASH.timer = setTimeout(() => { FLASH.t = ''; const e = q$('sMsg'); const f = e && e.querySelector('.flash'); if (f) f.remove(); }, ms);
 }
 /** 指定した席の手札・場にカードを足す（ドラッグ・クリック・関連カード共通）。足せたら true。メッセージは画面内に出す */
 function addToSide(si, oid, where, opt) {
@@ -847,11 +851,11 @@ function onDeckSaved(name, ready) {
 // ---------------- 初期化 ----------------
 function initModes() {
   const tabs = document.createElement('div'); tabs.className = 'tabs';
-  tabs.innerHTML = '<button data-mode="play">対戦</button><button data-mode="mull">マリガン練習</button><button data-mode="amull">自動マリガン確認</button><button data-mode="setup">盤面再現</button>';
+  tabs.innerHTML = '<button data-mode="play">対戦</button><button data-mode="mull">マリガン練習</button><button data-mode="amull">自動マリガン確認</button><button data-mode="setup">盤面再現</button><button data-mode="replay">リプレイ</button>';
   q$('topbar').insertBefore(tabs, q$('status'));
   tabs.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); };
   const mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; if (cls) e.className = cls; document.body.appendChild(e); return e; };
-  mk('div', 'mullView', 'view'); mk('div', 'amullView', 'view'); mk('div', 'setupView', 'view');
+  mk('div', 'mullView', 'view'); mk('div', 'amullView', 'view'); mk('div', 'setupView', 'view'); mk('div', 'replayView', 'view');
   const dr = mk('div', 'drawer'); dr.innerHTML = '<h3 id="drawerTitle">デッキ一覧</h3><div class="tip">クリックでカード詳細</div><div class="list"></div>';
   dr.addEventListener('click', e => { const r = e.target.closest('.dr'); if (r) showCardPop(cardOf(+r.dataset.oid)); });
   const tab = mk('button', 'drawerTab'); tab.textContent = 'デッキ ◀'; tab.onclick = () => toggleDrawer();
@@ -877,6 +881,7 @@ function initModes() {
     if (MODE === 'setup' && (e.key === 'Delete' || e.key === 'Backspace') && SEL && !q$('picker').classList.contains('on')) { e.preventDefault(); removeCard(SEL.w, SEL.si, SEL.i); }
   });
   setMode('mull');   // 最初はマリガン練習
+  initReplay();      // replay.js（#replay=… で開いたときはリプレイに切り替わる）
 }
 
 /** 環境の絞り込みで隠れるデッキでも、いま選んでいるデッキ（マリガン練習・自動マリガン確認・盤面再現）は一覧に残す */
