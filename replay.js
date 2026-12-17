@@ -5,6 +5,8 @@
 // swwb-arena-replay/1（観戦APIの応答 + 両エージェントのデッキ）。
 // modes.js のあとに読み込む（q$, esc, cardOf, imgUrl, showCardPop, leaderOrb, orbsHtml, watchRows, fitRow, SETUP など を使う）。
 
+// 属性の中にも入れるので、引用符まで逃がす（index.html の esc は & < > だけ）
+const rpEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ARENA_API = 'https://api.sv-ai-arena.dev/api';
 const ARENA_SITE = 'https://sv-ai-arena.dev';
 const RP = {
@@ -26,9 +28,23 @@ const RP_KW_SHORT = { '場を離れるとき消滅': '消滅', '場を離れる�
 const RP_ACT = { mulligan: 'マリガン', end_turn: 'ターン終了', resign: '降参' };
 
 // ---------------- 読み込み ----------------
+// 読み込んだ JSON は外から来たもの（URL の ?replay= や貼り付け）なので、数として使う項目は数に直してから画面に出す
+// （文字列の項目は表示のときに必ず rpEsc() を通す）
+const RP_NUM = new Set(['cardId', 'cost', 'attack', 'defense', 'maxDefense', 'attacksThisTurn', 'countdown', 'stackCount', 'life', 'maxLife', 'pp', 'maxPp',
+  'availablePp', 'ep', 'sep', 'turnCount', 'combo', 'rally', 'handCount', 'deckCount', 'graveyardCount', 'banishedCount', 'faith', 'stage', 'index', 'x',
+  'boosts', 'atkMod', 'defMod', 'seq', 'seat', 'winnerSeat', 'count', 'actionCount', 'firstAgentRating', 'secondAgentRating', 'rating', 'wins', 'losses',
+  'firstRatingDelta', 'secondRatingDelta', 'destroyedFollowerCardIds', 'artifactKindCardIds', 'deckCardIds']);
+function rpNum(v) { if (v == null) return v; const n = Number(v); return Number.isFinite(n) ? Math.trunc(n) : 0; }
+function rpSanitize(o, key) {
+  if (Array.isArray(o)) return RP_NUM.has(key) ? o.map(rpNum) : o.map(x => rpSanitize(x, key));
+  if (o && typeof o === 'object') { const r = {}; for (const k of Object.keys(o)) r[k] = rpSanitize(o[k], k); return r; }
+  if (RP_NUM.has(key)) return rpNum(o);
+  return typeof o === 'string' || typeof o === 'boolean' || typeof o === 'number' || o == null ? o : String(o);
+}
 /** JSON（文字列かオブジェクト）をリプレイとして登録する。成功したらそのリプレイを返す */
 function rpAdd(j, srcName) {
   if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { throw new Error((srcName ? srcName + ': ' : '') + 'JSON として読めません'); } }
+  j = rpSanitize(j, '');
   let sp = j, agents = null, game = null;
   if (j && j.format === 'swwb-arena-replay/1') { sp = j.spectate; agents = j.agents || null; game = j.game || null; }
   if (j && j.error && !j.replayFrames) throw new Error('アリーナのエラー: ' + j.error + (j.message ? '（' + j.message + '）' : ''));
@@ -37,7 +53,8 @@ function rpAdd(j, srcName) {
     // 対局中: 公開盤面（現在の局面）だけ。手札とリプレイは終局後に公開される
     sp = Object.assign({}, sp, { replayFrames: [sp.current], liveOnly: true });
   }
-  const id = sp.gameId || ('local-' + Date.now());
+  const gm = String(sp.gameId || '').match(RP_UUID);
+  const id = gm ? gm[0].toLowerCase() : ('local-' + Date.now());
   const title = (sp.firstAgentName || '先攻') + ' vs ' + (sp.secondAgentName || '後攻');
   const r = { id, title, sp, agents, game };
   r.cls = [0, 1].map(s => rpSeatClass(r, s));
@@ -46,6 +63,7 @@ function rpAdd(j, srcName) {
 }
 function rpOpen(r) {
   rpStop();
+  q$('gravepop').classList.remove('on');
   RP.cur = r; RP.k = 0; RP.msg = '';
   const url = new URL(location.href); url.hash = 'replay=' + r.id; history.replaceState(null, '', url);
   rpRender();
@@ -120,7 +138,7 @@ function rpTurnLabel(f) {
 }
 function rpResult(sp) {
   if (sp.status !== 'finished') return '対局中';
-  if (sp.winnerSeat === 0 || sp.winnerSeat === 1) return rpSeatName(sp.winnerSeat) + '（' + esc(rpAgent(RP.cur, sp.winnerSeat)) + '）の勝ち';
+  if (sp.winnerSeat === 0 || sp.winnerSeat === 1) return rpSeatName(sp.winnerSeat) + '（' + rpEsc(rpAgent(RP.cur, sp.winnerSeat)) + '）の勝ち';
   return '引き分け・両者敗北';
 }
 
@@ -128,11 +146,11 @@ function rpResult(sp) {
 const rpKwList = s => String(s || '').split(/\s+/).filter(Boolean);
 function rpKwChip(k) {
   const cls = RP_KW_CLS[k] ? 'k-' + RP_KW_CLS[k] : 'k-misc';
-  return '<span class="kw ' + cls + '" title="' + esc(k) + '">' + esc(RP_KW_SHORT[k] || k) + '</span>';
+  return '<span class="kw ' + cls + '" title="' + rpEsc(k) + '">' + rpEsc(RP_KW_SHORT[k] || k) + '</span>';
 }
 function rpImg(c, name) {
-  return c ? '<img src="' + imgUrl(c) + '" alt="' + esc(c.name) + '" draggable="false" onerror="this.style.visibility=\'hidden\'">'
-    : '<span class="rp-noimg">' + esc(name || '?') + '</span>';
+  return c ? '<img src="' + imgUrl(c) + '" alt="' + rpEsc(c.name) + '" draggable="false" onerror="this.style.visibility=\'hidden\'">'
+    : '<span class="rp-noimg">' + rpEsc(name || '?') + '</span>';
 }
 function rpUnit(u, isNew) {
   const c = cardOf(u.cardId);
@@ -156,7 +174,7 @@ function rpUnit(u, isNew) {
     stat = '<div class="b atk ' + atkCls + '">' + u.attack + '</div><div class="b hp ' + hpCls + '">' + u.defense + '</div>';
   }
   const tag = amu ? '' : (u.isSuperEvolved ? '<span class="evtag">超進化</span>' : (u.isEvolved ? '<span class="evtag">進化</span>' : ''));
-  const tip = esc((c ? c.name : u.name) + (u.playedThisTurn ? '（このターンに出た）' : '') + (u.attacksThisTurn > 0 ? '（攻撃済み）' : ''));
+  const tip = rpEsc((c ? c.name : u.name) + (u.playedThisTurn ? '（このターンに出た）' : '') + (u.attacksThisTurn > 0 ? '（攻撃済み）' : ''));
   return '<div class="' + cls.join(' ') + '" data-rpc="' + u.cardId + '" title="' + tip + '"><div class="art">' + rpImg(c, u.name) + '</div><div class="kws">' + kws.map(rpKwChip).join('') + '</div>' + stat + tag + '</div>';
 }
 function rpHand(h) {
@@ -170,17 +188,17 @@ function rpHand(h) {
     stats = '<span class="st a' + cl(h.atkMod | 0) + '">' + A + '</span><span class="st hp' + cl(h.defMod | 0) + '">' + H + '</span>';
   }
   const kws = rpKwList(h.keywords);
-  const gk = kws.length ? '<span class="gk" title="' + esc(kws.join(' ')) + '">' + esc(kws.map(k => (RP_KW_SHORT[k] || k)[0]).join('')) + '</span>' : '';
-  return '<div class="h rp-h" data-rpc="' + h.cardId + '" title="' + esc(c ? c.name : h.name) + '">' + rpImg(c, h.name) + '<span class="cost' + cc + '">' + h.cost + '</span>' + stats + gk + '</div>';
+  const gk = kws.length ? '<span class="gk" title="' + rpEsc(kws.join(' ')) + '">' + rpEsc(kws.map(k => (RP_KW_SHORT[k] || k)[0]).join('')) + '</span>' : '';
+  return '<div class="h rp-h" data-rpc="' + h.cardId + '" title="' + rpEsc(c ? c.name : h.name) + '">' + rpImg(c, h.name) + '<span class="cost' + cc + '">' + h.cost + '</span>' + stats + gk + '</div>';
 }
 function rpInfo(f, s, prev) {
   const p = f[rpSeatKey(s)], q = prev && prev[rpSeatKey(s)];
   const d = q ? p.life - q.life : 0;
   const life = p.life + (d ? '<small class="rp-d ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '') + d + '</small>' : '');
   const active = !String(f.phase).startsWith('mulligan') && f.phase !== 'finished' && rpActive(f) === s;
-  const chip = (t, title) => '<span class="chip"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + t + '</span>';
+  const chip = (t, title) => '<span class="chip"' + (title ? ' title="' + rpEsc(title) + '"' : '') + '>' + t + '</span>';
   let h = '<div class="info' + (active ? ' rp-active' : '') + '">' + leaderOrb(RP.cur.cls[s], life) + '<div class="chips">' +
-    '<b title="' + esc(rpAgent(RP.cur, s)) + '">' + rpSeatName(s) + ' ' + esc(rpAgent(RP.cur, s)) + '</b>' + (active ? '<span class="chip rp-turn">手番</span>' : '') +
+    '<b title="' + rpEsc(rpAgent(RP.cur, s)) + '">' + rpSeatName(s) + ' ' + rpEsc(rpAgent(RP.cur, s)) + '</b>' + (active ? '<span class="chip rp-turn">手番</span>' : '') +
     chip('PP <span class="orbs">' + orbsHtml(Math.max(p.maxPp, 0), Math.min(p.pp, p.maxPp), 'orb') + '</span> ' + p.pp + '/' + p.maxPp) +
     chip('進化 <span class="orbs">' + orbsHtml(2, p.ep, 'dot ep') + '</span>') +
     chip('超進化 <span class="orbs">' + orbsHtml(2, p.sep, 'dot sep') + '</span>') +
@@ -189,7 +207,7 @@ function rpInfo(f, s, prev) {
     (p.banishedCount ? chip('消滅 ' + p.banishedCount) : '') +
     (p.combo ? chip('コンボ ' + p.combo, 'このターンにプレイしたカードの枚数') : '') +
     (p.showRally ? chip('連携 ' + p.rally) : '') +
-    (p.crests || []).map(c => chip('◆ ' + esc(c.name) + (c.faith ? ' 信仰' + c.faith : '') + (c.countdown != null ? ' CD' + c.countdown : '') + (c.stage ? ' 段階' + c.stage : ''), 'クレスト')).join('') +
+    (p.crests || []).map(c => chip('◆ ' + rpEsc(c.name) + (c.faith ? ' 信仰' + c.faith : '') + (c.countdown != null ? ' CD' + c.countdown : '') + (c.stage ? ' 段階' + c.stage : ''), 'クレスト')).join('') +
     ((p.destroyedFollowerCardIds || []).length ? '<span class="chip rp-link" data-rpdead="' + s + '" title="クリックで一覧">破壊 ' + p.destroyedFollowerCardIds.length + '</span>' : '') +
     ((p.artifactKindCardIds || []).length ? '<span class="chip rp-link" data-rpart="' + s + '">アーティファクト ' + p.artifactKindCardIds.length + '種</span>' : '') +
     '</div></div>';
@@ -229,16 +247,16 @@ function rpLoaderHtml(failedId) {
     '<div class="row"><label class="rp-file"><input type="file" id="rpFile" accept=".json,application/json" multiple hidden><span class="btnlike">ファイルを開く</span></label>' +
     '<button id="rpPaste">貼り付け</button><span class="tip">JSON ファイルはこの画面にドロップしても読めます（複数可）</span></div>' +
     '<textarea id="rpText" rows="3" placeholder="観戦データ（JSON）をここに貼り付けて「貼り付け」" style="display:none"></textarea>' +
-    (RP.msg ? '<div class="rp-warn">' + esc(RP.msg) + '</div>' : '') +
+    (RP.msg ? '<div class="rp-warn">' + rpEsc(RP.msg) + '</div>' : '') +
     (gh ? '<div class="tip">手元で使うときは tools\\arena_fetch.py で対局を保存し、tools\\serve_site.py でこのサイトを開くと、最近の対局の一覧から直接読めます。</div>' : '') +
     rpListsHtml() +
     '</div>';
 }
 function rpListsHtml() {
   let h = '';
-  if (RP.list.length) h += '<div class="sec">読み込んだリプレイ</div><div class="rp-games">' + RP.list.map(r => '<div class="rp-g" data-rpopen="' + esc(r.id) + '"><b>' + esc(r.title) + '</b><span class="tip">' + (r.sp.turnCount || 0) + 'T・' + r.sp.replayFrames.length + '局面' + (r.sp.liveOnly ? '・対局中' : '') + '</span></div>').join('') + '</div>';
-  if (RP.local && RP.local.length) h += '<div class="sec">手元に保存したリプレイ（replays フォルダ）</div><div class="rp-games">' + RP.local.map(g => '<div class="rp-g" data-rplocal="' + esc(g.file) + '"><b>' + esc(g.title) + '</b><span class="tip">' + esc(g.when || '') + ' ' + esc(g.result || '') + '</span></div>').join('') + '</div>';
-  if (RP.recent && RP.recent.length) h += '<div class="sec">アリーナの最近の対局（終局のみ）</div><div class="rp-games">' + RP.recent.map(g => '<div class="rp-g" data-rpfetch="' + esc(g.gameId) + '"><b>' + esc(g.firstAgentName + ' vs ' + g.secondAgentName) + '</b><span class="tip">' + esc((g.finishedAt || '').replace('T', ' ').slice(0, 16)) + ' ' + g.turnCount + 'T ' + (g.winnerSeat === 0 ? '先攻勝ち' : g.winnerSeat === 1 ? '後攻勝ち' : '') + '</span></div>').join('') + '</div>';
+  if (RP.list.length) h += '<div class="sec">読み込んだリプレイ</div><div class="rp-games">' + RP.list.map(r => '<div class="rp-g" data-rpopen="' + rpEsc(r.id) + '"><b>' + rpEsc(r.title) + '</b><span class="tip">' + (r.sp.turnCount || 0) + 'T・' + r.sp.replayFrames.length + '局面' + (r.sp.liveOnly ? '・対局中' : '') + '</span></div>').join('') + '</div>';
+  if (RP.local && RP.local.length) h += '<div class="sec">手元に保存したリプレイ（replays フォルダ）</div><div class="rp-games">' + RP.local.map(g => '<div class="rp-g" data-rplocal="' + rpEsc(g.file) + '"><b>' + rpEsc(g.title) + '</b><span class="tip">' + rpEsc(g.when || '') + ' ' + rpEsc(g.result || '') + '</span></div>').join('') + '</div>';
+  if (RP.recent && RP.recent.length) h += '<div class="sec">アリーナの最近の対局（終局のみ）</div><div class="rp-games">' + RP.recent.map(g => '<div class="rp-g" data-rpfetch="' + rpEsc(g.gameId) + '"><b>' + rpEsc(g.firstAgentName + ' vs ' + g.secondAgentName) + '</b><span class="tip">' + rpEsc((g.finishedAt || '').replace('T', ' ').slice(0, 16)) + ' ' + rpNum(g.turnCount) + 'T ' + (g.winnerSeat === 0 ? '先攻勝ち' : g.winnerSeat === 1 ? '後攻勝ち' : '') + '</span></div>').join('') + '</div>';
   return h;
 }
 async function rpLoadLists() {
@@ -259,13 +277,13 @@ function rpRender(failedId) {
   // ターンの頭の局面（ターンへ飛ぶ用）
   const turns = []; F.forEach((x, i) => { const l = rpTurnLabel(x); if (!turns.length || turns[turns.length - 1].l !== l) turns.push({ l, i }); });
   const act = RP.k > 0 ? log[RP.k - 1] : null;
-  const actText = sp.liveOnly ? '対局中（公開盤面のみ。手札とリプレイは終局後に公開されます）' : RP.k === 0 ? (f.description || '試合開始') : ((act ? rpSeatName(act.seat) + ': ' : '') + esc(f.description || (act && act.description) || ''));
+  const actText = sp.liveOnly ? '対局中（公開盤面のみ。手札とリプレイは終局後に公開されます）' : RP.k === 0 ? rpEsc(f.description || '試合開始') : ((act ? rpSeatName(act.seat) + ': ' : '') + rpEsc(f.description || (act && act.description) || ''));
   v.innerHTML =
     '<div class="rp-bar">' +
     '<button id="rpBack" title="一覧へ">◀ 一覧</button>' +
-    '<b class="rp-title">' + esc(r.title) + '</b><span class="tip">' + rpResult(sp) + '・' + (sp.turnCount || 0) + 'ターン' + (sp.isRated === false ? '・ルームマッチ' : '') + '</span>' +
+    '<b class="rp-title">' + rpEsc(r.title) + '</b><span class="tip">' + rpResult(sp) + '・' + (sp.turnCount || 0) + 'ターン' + (sp.isRated === false ? '・ルームマッチ' : '') + '</span>' +
     '<span style="flex:1"></span>' +
-    '<a class="tip" href="' + ARENA_SITE + '/games/' + esc(sp.gameId || '') + '" target="_blank" rel="noopener">アリーナで見る ↗</a>' +
+    '<a class="tip" href="' + ARENA_SITE + '/games/' + rpEsc(sp.gameId || '') + '" target="_blank" rel="noopener">アリーナで見る ↗</a>' +
     (sp.liveOnly ? '<button id="rpRefresh" title="いまの公開盤面を取り直す">↻ 最新にする</button>' : '') +
     '<button id="rpFlip" title="上下を入れ替え（F）">⇅ 視点</button>' +
     '<label class="tip"><input type="checkbox" id="rpHideTop"' + (RP.hideTop ? ' checked' : '') + '> 上の手札を隠す</label>' +
@@ -306,7 +324,7 @@ function rpDeckHtml(r) {
     const a = r.agents[rpSeatKey(s)];
     if (!a || !Array.isArray(a.deckCards)) continue;
     const list = a.deckCards.map(x => ({ c: cardOf(x.cardId), x })).sort((p, q) => ((p.c ? p.c.cost : 99) - (q.c ? q.c.cost : 99)) || (p.x.cardId - q.x.cardId));
-    out.push('<details class="rp-deck"><summary>' + rpSeatName(s) + 'のデッキ（' + esc(a.deckClass || '') + '）</summary>' + list.map(({ c, x }) => '<div class="dr" data-rpc="' + x.cardId + '"><span class="c">' + (c ? c.cost : '?') + '</span><span class="nm">' + esc(c ? c.name : x.name) + '</span><span class="n">×' + x.count + '</span></div>').join('') + '</details>');
+    out.push('<details class="rp-deck"><summary>' + rpSeatName(s) + 'のデッキ（' + rpEsc(a.deckClass || '') + '）</summary>' + list.map(({ c, x }) => '<div class="dr" data-rpc="' + x.cardId + '"><span class="c">' + (c ? c.cost : '?') + '</span><span class="nm">' + rpEsc(c ? c.name : x.name) + '</span><span class="n">×' + x.count + '</span></div>').join('') + '</details>');
   }
   return out.length ? '<div class="tip">デッキはエージェントの「取得した時点の」登録デッキです（対局後に変えられていることがあります）。</div>' + out.join('') : '';
 }
@@ -319,13 +337,14 @@ function rpLogHtml(F, log) {
     const k = i + 1;
     if (k >= F.length) return;
     const who = e.seat === 0 ? '<span class="rp-s0">先</span>' : '<span class="rp-s1">後</span>';
-    h += '<div class="rp-l' + (RP.k === k ? ' on' : '') + '" data-rpk="' + k + '">' + who + ' ' + esc(e.description || RP_ACT[e.actionType] || e.actionType) + '</div>';
+    h += '<div class="rp-l' + (RP.k === k ? ' on' : '') + '" data-rpk="' + k + '">' + who + ' ' + rpEsc(e.description || RP_ACT[e.actionType] || e.actionType) + '</div>';
   });
   return h;
 }
 
 // ---------------- 操作 ----------------
 function rpGo(k) {
+  q$('gravepop').classList.remove('on');
   const N = rpFrames().length - 1;
   RP.k = Math.max(0, Math.min(N, k));
   if (RP.k >= N) rpStop();
@@ -351,7 +370,7 @@ function rpTogglePlay() {
 function rpShowIds(title, ids) {
   const el = q$('gravepop');
   const cnt = {}; ids.forEach(o => cnt[o] = (cnt[o] || 0) + 1);
-  el.innerHTML = '<b>' + esc(title) + '</b><div class="rp-games">' + Object.keys(cnt).map(o => { const c = cardOf(+o); return '<div class="dr" data-rpc="' + o + '"><span class="c">' + (c ? c.cost : '?') + '</span><span class="nm">' + esc(c ? c.name : o) + '</span><span class="n">×' + cnt[o] + '</span></div>'; }).join('') + '</div><button id="rpPopClose">閉じる</button>';
+  el.innerHTML = '<b>' + rpEsc(title) + '</b><div class="rp-games">' + Object.keys(cnt).map(o => { const c = cardOf(+o); return '<div class="dr" data-rpc="' + o + '"><span class="c">' + (c ? c.cost : '?') + '</span><span class="nm">' + rpEsc(c ? c.name : o) + '</span><span class="n">×' + cnt[o] + '</span></div>'; }).join('') + '</div><button id="rpPopClose">閉じる</button>';
   el.classList.add('on');
   q$('rpPopClose').onclick = () => el.classList.remove('on');
   el.querySelectorAll('[data-rpc]').forEach(x => x.onclick = () => { const c = cardOf(+x.dataset.rpc); if (c) showCardPop(c); });
