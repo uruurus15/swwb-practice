@@ -224,7 +224,7 @@
   </div>
 </div>
 <script src="engine.js?v=10"></script>
-<script src="game.js?v=12"></script>
+<script src="game.js?v=14"></script>
 <script src="modes.js?v=16"></script>
 <script src="replay.js?v=5"></script>
 <script>
@@ -299,6 +299,7 @@ function unitHtml(u, side, i) {
   return `<div class="${cls.join(' ')}" data-z="${side}" data-i="${i}" ${drag}><div class="art">${imgTag(info)}</div><div class="kws">${kws}</div>${stat}${u.super ? '<span class="evtag">超進化</span>' : (u.evolved ? '<span class="evtag">進化</span>' : '')}${evb}</div>`;
 }
 
+const isAcc = info => (info.text || '').includes('【アクセラレート_');
 function handHtml(c, i) {
   const info = INFO.cards[c.card];
   const p = S.pending;
@@ -317,7 +318,8 @@ function handHtml(c, i) {
     const cl = b => b > 0 ? ' up' : (b < 0 ? ' down' : '');
     stats = `<span class="st a${cl(ba)}" title="攻撃力${ba ? '（元 ' + info.atk + '）' : ''}">${A}</span><span class="st hp${cl(bh)}" title="体力${bh ? '（元 ' + info.hp + '）' : ''}">${H}</span>`;
   }
-  const enh = c.enhanced ? `<span class="enh">エンハンス</span>` : '';
+  const crys = !c.enhanced && c.cost != null && pay < c.cost;   // 元のコストは払えず、【結晶】でアミュレットとして出る
+  const enh = c.enhanced ? `<span class="enh">エンハンス</span>` : (crys ? `<span class="enh">${isAcc(info) ? 'アクセラレート' : '結晶'}</span>` : '');
   const gk = c.kw.length ? `<span class="gk">${c.kw.map(k => KWAB[k] || k[0]).join('')}</span>` : '';
   const drag = p === 0 && L(1 + i) ? 'draggable="true"' : '';
   return `<div class="${cls.join(' ')}" data-z="hand" data-i="${i}" ${drag}>${imgTag(info)}<span class="cost ${costCls}${c.enhanced ? ' enhd' : ''}" title="支払うコスト${pay !== info.cost ? '（元 ' + info.cost + '）' : ''}">${pay}</span>${stats}${gk}${enh}</div>`;
@@ -368,7 +370,7 @@ function detailHtml() {
     const c = S.hand[INS.i]; if (!c) return '';
     info = INFO.cards[c.card];
     const pay = c.pay != null ? c.pay : c.cost;
-    extra = `コスト ${pay}${pay !== info.cost ? '（元 ' + info.cost + '）' : ''}${c.enhanced ? ' ・エンハンス発動' : ''}`;
+    extra = `コスト ${pay}${pay !== info.cost ? '（元 ' + info.cost + '）' : ''}${c.enhanced ? ' ・エンハンス発動' : (c.cost != null && pay < c.cost ? (isAcc(info) ? ' ・アクセラレート（スペルとして働く）' : ' ・結晶（アミュレットとして出る）') : '')}`;
     if (S.pending === 0 && L(1 + INS.i)) btns += `<button class="primary" data-id="${1 + INS.i}">プレイ</button>`;
     if (S.pending === 0 && L(33 + INS.i)) btns += `<button class="gold" data-id="${33 + INS.i}">融合する</button>`;
     if (info.enhance) extra += ` ・ エンハンス${info.enhance}（PP${info.enhance}以上で自動）`;
@@ -604,10 +606,10 @@ document.addEventListener('drop', async e => {
 
 async function init() {
   $('status').textContent = '読み込み中…';
-  await SWWB.initEngine('swwb_wasm.wasm?v=12');
-  const cards = await (await fetch('data/cards.json?v=12')).json();
+  await SWWB.initEngine('swwb_wasm.wasm?v=19');
+  const cards = await (await fetch('data/cards.json?v=15')).json();
   let envs = null;
-  try { envs = await (await fetch('data/envs.json?v=1')).json(); } catch (e) { /* 環境名が無くても動く */ }
+  try { envs = await (await fetch('data/envs.json?v=2')).json(); } catch (e) { /* 環境名が無くても動く */ }
   APP = SWWBGame.makeApi(cards, envs);
   INFO = await api('/api/info');
   $('bot').innerHTML = INFO.bots.map(b => `<option value="${esc(b)}">${esc(b === 'heuristic' ? 'ルールベース' : b === 'random' ? 'ランダム' : b)}</option>`).join('');

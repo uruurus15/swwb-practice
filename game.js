@@ -56,7 +56,9 @@
         if (p === 4) return 'マリガン: ' + this.cname(hand[i]) + ' を入れ替え切替' + (((obs.mull_mask >> i) & 1) ? '（戻す）' : '');
         if (p === 3) return 'モード ' + (i + 1) + ' を選ぶ';
         if (p === 5) return i === 0 ? '進化する' : '超進化する';
-        return this.cname(hand[i]) + ' をプレイ（コスト' + obs.my_hand_cost[i] + '）';
+        const crys = !obs.my_hand_enhanced[i] && obs.my_hand_pay[i] < obs.my_hand_cost[i];
+        const what = (this.cards[hand[i]].text || '').includes('【アクセラレート_') ? 'アクセラレート' : '結晶';
+        return this.cname(hand[i]) + ' をプレイ（' + (crys ? what + '・コスト' + obs.my_hand_pay[i] : 'コスト' + obs.my_hand_cost[i]) + '）';
       }
       if (a >= 10 && a <= 14) { const u = board[a - 10]; return u[8] ? this.cname(u[0]) + ' のアクト' : this.cname(u[0]) + ' で攻撃'; }
       if (a >= 15 && a <= 19) return this.cname(board[a - 15][0]) + ' を進化/超進化';
